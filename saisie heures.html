@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Carnet d'heures — Hugo</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap');
+  :root {
+    --bg:#0f0f0f; --surface:#1a1a1a; --surface2:#242424; --border:#2e2e2e;
+    --accent:#e8ff5a; --accent2:#5affb8; --accent3:#ff6b35;
+    --text:#f0f0f0; --muted:#888; --danger:#ff4444;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;min-height:100vh;max-width:480px;margin:0 auto;padding-bottom:80px}
+  .header{padding:20px 20px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--bg);z-index:100}
+  .header h1{font-size:18px;font-weight:800;letter-spacing:-0.5px}
+  .header h1 span{color:var(--accent)}
+  .week-badge{background:var(--surface);border:1px solid var(--border);padding:4px 10px;border-radius:20px;font-family:'DM Mono',monospace;font-size:11px;color:var(--muted)}
+  .tabs{display:flex;padding:12px 20px 0;gap:4px;border-bottom:1px solid var(--border)}
+  .tab{flex:1;padding:8px 4px;text-align:center;font-size:12px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;cursor:pointer;transition:all 0.2s}
+  .tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+  .view{display:none;padding:16px 20px}
+  .view.active{display:block}
+
+  /* DAY CARD */
+  .day-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden;margin-bottom:12px}
+  .day-header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:var(--surface2);cursor:pointer;user-select:none}
+  .day-name{font-size:14px;font-weight:700}
+  .day-date{font-family:'DM Mono',monospace;font-size:11px;color:var(--muted)}
+  .day-total{font-family:'DM Mono',monospace;font-size:14px;font-weight:500;color:var(--accent)}
+  .day-total.empty{color:var(--muted)}
+  .day-body{padding:14px 16px;display:none}
+  .day-body.open{display:block}
+
+  /* FIELDS */
+  .field-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:6px}
+  .text-input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:'Syne',sans-serif;font-size:13px;padding:10px 12px;margin-bottom:14px}
+  .text-input:focus{outline:none;border-color:var(--accent)}
+  .time-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+  .time-field{display:flex;flex-direction:column}
+  .time-input{background:var(--bg);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:'DM Mono',monospace;font-size:20px;font-weight:500;padding:10px 12px;width:100%;text-align:center}
+  .time-input:focus{outline:none;border-color:var(--accent)}
+
+  /* PAUSES */
+  .pauses-section{margin-bottom:14px}
+  .pause-list{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+  .pause-item{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+  .pause-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .pause-mode-toggle{display:flex;gap:4px}
+  .pmb{background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--muted);font-family:'Syne',sans-serif;font-size:10px;font-weight:700;padding:4px 10px;cursor:pointer;transition:all 0.15s}
+  .pmb.active{background:var(--accent);color:#000;border-color:var(--accent)}
+  .btn-del-pause{background:none;border:none;color:var(--danger);font-size:18px;cursor:pointer;padding:0 4px;line-height:1}
+  /* mode minutes */
+  .pause-quick-btns{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .pqb{background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'DM Mono',monospace;font-size:13px;font-weight:500;padding:7px 12px;cursor:pointer;transition:all 0.15s;flex:1;text-align:center;min-width:48px}
+  .pqb:active{transform:scale(0.93)}
+  .pqb.selected{background:var(--accent);color:#000;border-color:var(--accent)}
+  .pause-min-row{display:flex;align-items:center;gap:8px}
+  .pause-min-input{width:80px;background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'DM Mono',monospace;font-size:18px;padding:6px 10px;text-align:center}
+  .pause-min-input:focus{outline:none;border-color:var(--accent)}
+  /* mode heure */
+  .pause-heure-row{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px}
+  .pause-h-input{background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'DM Mono',monospace;font-size:16px;padding:6px 8px;text-align:center;width:100%}
+  .pause-h-input:focus{outline:none;border-color:var(--accent)}
+  .pause-sep{color:var(--muted);font-size:12px;text-align:center}
+  .pause-calc{font-family:'DM Mono',monospace;font-size:11px;color:var(--accent2);margin-top:6px;text-align:right}
+
+  .btn-add-pause{width:100%;background:transparent;border:1px dashed var(--border);border-radius:10px;color:var(--muted);font-family:'Syne',sans-serif;font-size:12px;font-weight:600;padding:8px;cursor:pointer;transition:all 0.2s}
+  .btn-add-pause:active{background:var(--surface2)}
+
+  .result-row{display:flex;align-items:center;justify-content:space-between;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px 14px;margin-bottom:10px}
+  .result-row .r-label{font-size:12px;color:var(--muted)}
+  .result-row .r-value{font-family:'DM Mono',monospace;font-size:15px;font-weight:500;color:var(--accent2)}
+
+  .btn-primary{width:100%;background:var(--accent);color:#000;border:none;border-radius:12px;font-family:'Syne',sans-serif;font-size:13px;font-weight:700;padding:12px;cursor:pointer;transition:all 0.15s;margin-top:6px}
+  .btn-primary:active{transform:scale(0.97);opacity:0.9}
+  .btn-secondary{width:100%;background:transparent;color:var(--muted);border:1px solid var(--border);border-radius:12px;font-family:'Syne',sans-serif;font-size:13px;font-weight:600;padding:11px;cursor:pointer;margin-top:8px}
+
+  /* SEMAINE */
+  .week-summary{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:16px}
+  .week-summary h3{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:14px}
+  .sum-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)}
+  .sum-row:last-child{border-bottom:none}
+  .sum-row .s-label{font-size:13px;color:var(--text)}
+  .sum-row .s-val{font-family:'DM Mono',monospace;font-size:14px;color:var(--accent2);font-weight:500}
+  .sum-row .s-val.warn{color:var(--accent3)}
+
+  /* EXPORT */
+  .export-box{background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden;margin-bottom:12px}
+  .export-header{background:var(--surface2);padding:12px 16px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+  .export-text{padding:14px 16px;font-family:'DM Mono',monospace;font-size:11px;line-height:1.7;color:var(--text);white-space:pre-wrap;word-break:break-word}
+  .btn-copy{background:var(--accent2);color:#000;border:none;border-radius:8px;font-family:'Syne',sans-serif;font-size:11px;font-weight:700;padding:5px 12px;cursor:pointer}
+
+  .toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--accent);color:#000;padding:10px 20px;border-radius:20px;font-size:13px;font-weight:700;opacity:0;transition:all 0.3s;pointer-events:none;z-index:999}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  .section-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:14px}
+  .add-week-row{display:flex;gap:8px;margin-bottom:14px;align-items:center}
+  .week-date-input{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:'DM Mono',monospace;font-size:13px;padding:10px 12px}
+  .week-date-input:focus{outline:none;border-color:var(--accent)}
+  .btn-new-week{background:var(--accent);color:#000;border:none;border-radius:10px;font-family:'Syne',sans-serif;font-size:12px;font-weight:700;padding:10px 14px;cursor:pointer;white-space:nowrap}
+
+  .next-day-toggle{display:flex;align-items:center;gap:8px;margin-top:8px}
+  .ndt-btn{background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--muted);font-family:'Syne',sans-serif;font-size:11px;font-weight:700;padding:5px 10px;cursor:pointer;transition:all 0.15s;white-space:nowrap}
+  .ndt-btn.active{background:var(--accent3);color:#fff;border-color:var(--accent3)}
+  .ndt-label{font-size:11px;color:var(--muted)}
+  input[type="time"]::-webkit-calendar-picker-indicator{filter:invert(1);opacity:0.3}
+  input[type="date"]::-webkit-calendar-picker-indicator{filter:invert(1);opacity:0.3}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>carnet<span>.</span>heures</h1>
+  <span class="week-badge" id="current-week-label">—</span>
+</div>
+<div class="tabs">
+  <div class="tab active" onclick="showTab('saisie')">📝 Saisie</div>
+  <div class="tab" onclick="showTab('semaine')">📊 Semaine</div>
+  <div class="tab" onclick="showTab('export')">📤 Export</div>
+</div>
+
+<div class="view active" id="view-saisie">
+  <div style="margin-bottom:14px">
+    <div class="section-title">Semaine</div>
+    <div class="add-week-row">
+      <input type="date" class="week-date-input" id="week-start-date">
+      <button class="btn-new-week" onclick="newWeek()">+ Créer</button>
+    </div>
+  </div>
+  <div id="days-container"></div>
+</div>
+
+<div class="view" id="view-semaine">
+  <div class="section-title">Récapitulatif</div>
+  <div id="semaine-content"></div>
+</div>
+
+<div class="view" id="view-export">
+  <div class="section-title">Texte à copier pour Claude</div>
+  <div class="export-box">
+    <div class="export-header">
+      Résumé semaine
+      <button class="btn-copy" onclick="copyExport()">Copier 📋</button>
+    </div>
+    <div class="export-text" id="export-text">Saisis tes heures d'abord ✌️</div>
+  </div>
+  <button class="btn-secondary" onclick="clearAll()">🗑 Effacer tout</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const DAYS = ['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+
+let state = JSON.parse(localStorage.getItem('heure_state2') || 'null') || { weekStart:null, days:[] };
+
+// ── UTILS ──
+function timeToMin(t){ if(!t)return null; const[h,m]=t.split(':').map(Number); return h*60+m; }
+function minToStr(m){ if(m===null||m<0)return '--h--'; return `${Math.floor(m/60)}h${String(m%60).padStart(2,'0')}`; }
+function displayDate(dateStr){ const d=new Date(dateStr); return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`; }
+function getMondayOf(dateStr){ const d=new Date(dateStr); const day=d.getDay(); d.setDate(d.getDate()+(day===0?-6:1-day)); return d.toISOString().split('T')[0]; }
+function getWeekNum(dateStr){ const d=new Date(dateStr); d.setHours(0,0,0,0); d.setDate(d.getDate()+3-(d.getDay()+6)%7); const w1=new Date(d.getFullYear(),0,4); return 1+Math.round(((d-w1)/86400000-3+(w1.getDay()+6)%7)/7); }
+
+function calcPauseMin(p){
+  if(p.mode==='min') return parseInt(p.duree)||0;
+  const d=timeToMin(p.hdebut); const f=timeToMin(p.hfin);
+  if(d===null||f===null) return 0;
+  return Math.max(0,f-d);
+}
+function calcDay(day){
+  const d=timeToMin(day.debut), f=timeToMin(day.fin);
+  if(d===null||f===null)return null;
+  const finAdj = day.finLendemain ? f+24*60 : f;
+  const pauses=(day.pauses||[]).reduce((a,p)=>a+calcPauseMin(p),0);
+  return Math.max(0,finAdj-d-pauses);
+}
+
+// ── WEEK ──
+function initDefaultDate(){
+  const today=new Date(); const mon=getMondayOf(today.toISOString().split('T')[0]);
+  document.getElementById('week-start-date').value=mon;
+  if(!state.weekStart){ state.weekStart=mon; buildWeekDays(); saveState(); }
+  updateWeekLabel();
+}
+function newWeek(){
+  const val=document.getElementById('week-start-date').value; if(!val)return;
+  const mon=getMondayOf(val); state.weekStart=mon; buildWeekDays(); saveState(); renderSaisie();
+}
+function buildWeekDays(){
+  const mon=new Date(state.weekStart);
+  state.days=DAYS.map((name,i)=>{ const d=new Date(mon); d.setDate(d.getDate()+i); return { name, date:d.toISOString().split('T')[0], client:state.days[i]?.client||'', debut:state.days[i]?.debut||'', fin:state.days[i]?.fin||'', finLendemain:state.days[i]?.finLendemain||false, pauses:state.days[i]?.pauses||[] }; });
+}
+function updateWeekLabel(){
+  if(!state.weekStart)return;
+  const wn=getWeekNum(state.weekStart);
+  document.getElementById('current-week-label').textContent=`S.${wn} • 2026`;
+}
+function saveState(){ localStorage.setItem('heure_state2',JSON.stringify(state)); updateWeekLabel(); }
+
+// ── RENDER SAISIE ──
+function renderSaisie(){
+  if(!state.weekStart||!state.days.length){ document.getElementById('days-container').innerHTML='<p style="color:var(--muted);font-size:13px;text-align:center;margin-top:30px">Choisis une date de début de semaine 👆</p>'; return; }
+  document.getElementById('days-container').innerHTML=state.days.map((day,i)=>renderDayCard(day,i)).join('');
+}
+
+function renderDayCard(day,i){
+  const total=calcDay(day); const hasData=day.debut&&day.fin;
+  const pausesHtml=(day.pauses||[]).map((p,pi)=>renderPauseItem(i,pi,p)).join('');
+  return `
+  <div class="day-card" id="dc-${i}">
+    <div class="day-header" onclick="toggleDay(${i})">
+      <div><div class="day-name">${day.name}</div><div class="day-date">${displayDate(day.date)}</div></div>
+      <div class="day-total ${hasData?'':'empty'}" id="dt-${i}">${hasData?minToStr(total):'--h--'}</div>
+    </div>
+    <div class="day-body ${i===0?'open':''}" id="db-${i}">
+      <div class="field-label">Mission / Client</div>
+      <input class="text-input" type="text" placeholder="ex: Kuehne Nagel, Schenker…"
+        value="${day.client||''}" oninput="updateF(${i},'client',this.value)">
+
+      <div class="field-label">Horaires</div>
+      <div class="time-row">
+        <div class="time-field">
+          <div class="field-label" style="margin-bottom:4px">Début</div>
+          <input type="time" class="time-input" value="${day.debut}" onchange="updateF(${i},'debut',this.value);refreshTotal(${i})">
+        </div>
+        <div class="time-field">
+          <div class="field-label" style="margin-bottom:4px">Fin</div>
+          <input type="time" class="time-input" value="${day.fin}" onchange="updateF(${i},'fin',this.value);refreshTotal(${i})">
+          <div class="next-day-toggle">
+            <button class="ndt-btn ${day.finLendemain?'active':''}" onclick="toggleLendemain(${i})">${day.finLendemain?'✓ +1 jour':'+ lendemain'}</button>
+            <span class="ndt-label">${day.finLendemain?'fin le lendemain':''}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="pauses-section">
+        <div class="field-label">Pauses</div>
+        <div class="pause-list" id="pl-${i}">${pausesHtml}</div>
+        <button class="btn-add-pause" onclick="addPause(${i})">+ Ajouter une pause</button>
+      </div>
+
+      ${hasData?`<div class="result-row"><span class="r-label">Temps travaillé</span><span class="r-value" id="rr-${i}">${minToStr(total)}</span></div>`:''}
+      <button class="btn-primary" onclick="saveDay(${i})">✓ Enregistrer</button>
+    </div>
+  </div>`;
+}
+
+function renderPauseItem(i,pi,p){
+  const isMin=p.mode!=='heure';
+  const calcMin=calcPauseMin(p);
+  return `
+  <div class="pause-item" id="pause-${i}-${pi}">
+    <div class="pause-top">
+      <div class="pause-mode-toggle">
+        <button class="pmb ${isMin?'active':''}" onclick="setPauseMode(${i},${pi},'min')">min</button>
+        <button class="pmb ${!isMin?'active':''}" onclick="setPauseMode(${i},${pi},'heure')">h:mm</button>
+      </div>
+      <button class="btn-del-pause" onclick="delPause(${i},${pi})">×</button>
+    </div>
+    ${isMin?`
+    <div class="pause-quick-btns">
+      ${[16,31,46].map(v=>`<button class="pqb${(parseInt(p.duree)||0)===v?' selected':''}" onclick="setQuickPause(${i},${pi},${v})">${v}'</button>`).join('')}
+    </div>
+    <div class="pause-min-row">
+      <input class="pause-min-input" type="number" min="0" max="180" placeholder="…"
+        value="${p.duree||''}" oninput="updatePauseDuree(${i},${pi},this.value)">
+      <span style="font-family:'DM Mono',monospace;font-size:13px;color:var(--muted)">min (autre)</span>
+    </div>`:`
+    <div class="pause-heure-row">
+      <input class="pause-h-input" type="time" value="${p.hdebut||''}" onchange="updatePauseH(${i},${pi},'hdebut',this.value)">
+      <span class="pause-sep">→</span>
+      <input class="pause-h-input" type="time" value="${p.hfin||''}" onchange="updatePauseH(${i},${pi},'hfin',this.value)">
+    </div>
+    ${calcMin>0?`<div class="pause-calc">= ${calcMin} min</div>`:''}`}
+  </div>`;
+}
+
+function toggleDay(i){ document.getElementById(`db-${i}`).classList.toggle('open'); }
+
+function toggleLendemain(i){
+  state.days[i].finLendemain=!state.days[i].finLendemain;
+  const db=document.getElementById(`db-${i}`);
+  // re-render juste le bouton
+  const btn=db.querySelector('.ndt-btn');
+  const lbl=db.querySelector('.ndt-label');
+  if(btn){ btn.textContent=state.days[i].finLendemain?'✓ +1 jour':'+ lendemain'; btn.classList.toggle('active',state.days[i].finLendemain); }
+  if(lbl) lbl.textContent=state.days[i].finLendemain?'fin le lendemain':'';
+  refreshTotal(i);
+}
+function updateF(i,field,val){ state.days[i][field]=val; }
+
+function refreshTotal(i){
+  const t=calcDay(state.days[i]);
+  const badge=document.getElementById(`dt-${i}`);
+  const rr=document.getElementById(`rr-${i}`);
+  const hasData=state.days[i].debut&&state.days[i].fin;
+  if(badge){ badge.textContent=hasData?minToStr(t):'--h--'; badge.className='day-total'+(hasData?'':' empty'); }
+  if(rr) rr.textContent=minToStr(t);
+}
+
+function addPause(i){
+  state.days[i].pauses=state.days[i].pauses||[];
+  state.days[i].pauses.push({mode:'min',duree:''});
+  const pi=state.days[i].pauses.length-1;
+  const list=document.getElementById(`pl-${i}`);
+  const div=document.createElement('div');
+  div.innerHTML=renderPauseItem(i,pi,state.days[i].pauses[pi]);
+  list.appendChild(div.firstElementChild);
+}
+
+function setPauseMode(i,pi,mode){
+  state.days[i].pauses[pi].mode=mode;
+  const el=document.getElementById(`pause-${i}-${pi}`);
+  if(el){ const newEl=document.createElement('div'); newEl.innerHTML=renderPauseItem(i,pi,state.days[i].pauses[pi]); el.replaceWith(newEl.firstElementChild); }
+}
+
+function setQuickPause(i,pi,val){
+  state.days[i].pauses[pi].duree=val;
+  const el=document.getElementById(`pause-${i}-${pi}`);
+  if(el){ const newEl=document.createElement('div'); newEl.innerHTML=renderPauseItem(i,pi,state.days[i].pauses[pi]); el.replaceWith(newEl.firstElementChild); }
+  refreshTotal(i);
+}
+function updatePauseDuree(i,pi,val){
+  state.days[i].pauses[pi].duree=parseInt(val)||0;
+  refreshTotal(i);
+}
+
+function updatePauseH(i,pi,field,val){
+  state.days[i].pauses[pi][field]=val;
+  const t=calcPauseMin(state.days[i].pauses[pi]);
+  const el=document.getElementById(`pause-${i}-${pi}`);
+  if(el){ const calc=el.querySelector('.pause-calc'); if(calc)calc.textContent=t>0?`= ${t} min`:''; else if(t>0){ const d=document.createElement('div'); d.className='pause-calc'; d.textContent=`= ${t} min`; el.appendChild(d); } }
+  refreshTotal(i);
+}
+
+function delPause(i,pi){
+  state.days[i].pauses.splice(pi,1);
+  const list=document.getElementById(`pl-${i}`);
+  list.innerHTML=state.days[i].pauses.map((p,pj)=>renderPauseItem(i,pj,p)).join('');
+  refreshTotal(i);
+}
+
+function saveDay(i){ saveState(); showToast('✓ Journée enregistrée'); renderSaisie(); }
+
+// ── SEMAINE ──
+function renderSemaine(){
+  if(!state.weekStart||!state.days.length){ document.getElementById('semaine-content').innerHTML='<p style="color:var(--muted);font-size:13px;text-align:center;margin-top:30px">Saisis d\'abord tes heures 👈</p>'; return; }
+  const byClient={};
+  let totalMin=0;
+  state.days.forEach(day=>{ const t=calcDay(day); if(t===null)return; totalMin+=t; const k=day.client||'Sans contrat'; if(!byClient[k])byClient[k]={days:0,min:0}; byClient[k].days++; byClient[k].min+=t; });
+  const sup=Math.max(0,totalMin-35*60);
+  let html=`<div class="week-summary"><h3>Total semaine</h3>
+    <div class="sum-row"><span class="s-label">⏱ Heures totales</span><span class="s-val">${minToStr(totalMin)}</span></div>
+    <div class="sum-row"><span class="s-label">📋 Normales (≤35h)</span><span class="s-val">${minToStr(Math.min(35*60,totalMin))}</span></div>
+    <div class="sum-row"><span class="s-label">⚡ Heures sup</span><span class="s-val ${sup>0?'warn':''}">${minToStr(sup)}</span></div>
+  </div>`;
+  if(Object.keys(byClient).length){ html+=`<div class="week-summary"><h3>Par mission</h3>`; Object.entries(byClient).forEach(([k,v])=>{ html+=`<div class="sum-row"><span class="s-label">${k}</span><span class="s-val">${minToStr(v.min)} (${v.days}j)</span></div>`; }); html+='</div>'; }
+  html+=`<div class="week-summary"><h3>Détail journalier</h3>`;
+  state.days.forEach(day=>{ const t=calcDay(day); const pt=(day.pauses||[]).reduce((a,p)=>a+calcPauseMin(p),0); html+=`<div class="sum-row"><span class="s-label"><strong>${day.name.substr(0,2)}</strong> <span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted)">${displayDate(day.date)} ${day.debut?day.debut+'→'+day.fin:''}</span>${pt>0?`<span style="font-size:10px;color:var(--muted);display:block">↳ pauses: ${pt}min</span>`:''}</span><span class="s-val">${t!==null?minToStr(t):'—'}</span></div>`; });
+  html+='</div>';
+  document.getElementById('semaine-content').innerHTML=html;
+}
+
+// ── EXPORT ──
+function renderExport(){
+  if(!state.weekStart||!state.days.length)return;
+  const wn=getWeekNum(state.weekStart);
+  const mon=new Date(state.weekStart); const ven=new Date(mon); ven.setDate(ven.getDate()+4);
+  let txt=`HEURES SEMAINE ${wn} (${displayDate(state.weekStart)} → ${displayDate(ven.toISOString().split('T')[0])})\n${'═'.repeat(44)}\n\n`;
+  state.days.forEach(day=>{
+    if(!day.debut&&!day.fin)return;
+    const t=calcDay(day); const pt=(day.pauses||[]).reduce((a,p)=>a+calcPauseMin(p),0);
+    txt+=`${day.name.toUpperCase()} ${displayDate(day.date)}${day.client?' — '+day.client:''}\n`;
+    txt+=`  Début: ${day.debut||'?'}  Fin: ${day.fin||'?'}${day.finLendemain?' (+lendemain)':''}\n`;
+    if(day.pauses&&day.pauses.length){ day.pauses.forEach((p,pi)=>{ const m=calcPauseMin(p); if(p.mode==='heure'&&p.hdebut&&p.hfin) txt+=`  Pause ${pi+1}: ${p.hdebut}→${p.hfin} (${m}min)\n`; else if(m) txt+=`  Pause ${pi+1}: ${m}min\n`; }); txt+=`  Total pauses: ${pt}min\n`; }
+    txt+=`  → Travaillé: ${t!==null?minToStr(t):'?'}\n\n`;
+  });
+  let totalMin=0; const byC={};
+  state.days.forEach(day=>{ const t=calcDay(day); if(t===null)return; totalMin+=t; const k=day.client||'?'; byC[k]=(byC[k]||0)+t; });
+  txt+=`${'─'.repeat(44)}\nTOTAL: ${minToStr(totalMin)}\n`;
+  Object.entries(byC).forEach(([k,m])=>txt+=`  ${k}: ${minToStr(m)}\n`);
+  const sup=Math.max(0,totalMin-35*60); if(sup>0) txt+=`  Heures sup: ${minToStr(sup)}\n`;
+  document.getElementById('export-text').textContent=txt;
+}
+
+function copyExport(){
+  const txt=document.getElementById('export-text').textContent;
+  if(txt.includes('Saisis'))return showToast('Rien à copier !');
+  navigator.clipboard.writeText(txt).then(()=>showToast('✓ Copié !')).catch(()=>{ const ta=document.createElement('textarea'); ta.value=txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); showToast('✓ Copié !'); });
+}
+function clearAll(){ if(!confirm('Effacer toutes les données ?'))return; state={weekStart:null,days:[]}; saveState(); renderSaisie(); showToast('🗑 Effacé'); }
+
+// ── TABS ──
+function showTab(name){
+  ['saisie','semaine','export'].forEach((t,i)=>{ document.querySelectorAll('.tab')[i].classList.toggle('active',t===name); document.getElementById('view-'+t).classList.toggle('active',t===name); });
+  if(name==='semaine')renderSemaine();
+  if(name==='export')renderExport();
+}
+
+// ── TOAST ──
+function showToast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2000); }
+
+// ── INIT ──
+initDefaultDate();
+renderSaisie();
+</script>
+</body>
+</html>
